@@ -1,4 +1,4 @@
-from smartswitchcase import SmartSwitchCase, Case
+from smartswitchcase import Case, SmartSwitchCase
 
 var = 2
 
