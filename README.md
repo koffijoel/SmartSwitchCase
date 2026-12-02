@@ -1,183 +1,160 @@
-[![PyPI version](https://badge.fury.io/py/smartswitchcase.svg)](https://pypi.org/project/smartswitchcase/)
-[![PyPI version](https://img.shields.io/pypi/pyversions/smartswitchcase.svg)](https://pypi.org/project/smartswitchcase/)
-[![PyPI version](https://img.shields.io/pypi/dm/smartswitchcase.svg)](https://pypi.org/project/smartswitchcase/)
+# SmartSwitchCase
 
+[![PyPI](https://img.shields.io/pypi/v/smartswitchcase.svg)](https://pypi.org/project/smartswitchcase/)
+[![Python](https://img.shields.io/pypi/pyversions/smartswitchcase.svg)](https://pypi.org/project/smartswitchcase/)
+[![Tests](https://github.com/koffijoel/SmartSwitchCase/actions/workflows/release.yml/badge.svg)](https://github.com/koffijoel/SmartSwitchCase/actions)
+[![License](https://img.shields.io/pypi/l/smartswitchcase.svg)](LICENSE)
 
-[![PyPI install](https://img.shields.io/badge/Link-Install-blue.svg)](https://pypi.org/project/smartswitchcase/)
-[![PyPI version](https://img.shields.io/badge/Link-GitHub-blue.svg)](https://github.com/koffiisen/smartswitchcase)
-[![PyPI download](https://img.shields.io/badge/Link-Download-blue.svg)](https://pypi.org/pypi/smartswitchcase#files)
+**Readable switch / case for Python, as an expression.** Match values, types, ranges, regular
+expressions, predicates and the shape of dicts, then get a value back. Zero dependencies, fully
+typed, Python 3.9+. [Français](README.fr.md)
 
-* ``BigQuery | Google cloud`` [<==>](https://cloud.google.com/bigquery/) 
-
-[![Downloads](https://pepy.tech/badge/smartswitchcase)](https://pepy.tech/project/smartswitchcase)
-[![Downloads](https://pepy.tech/badge/smartswitchcase/month)](https://pepy.tech/project/smartswitchcase/month)
-[![Downloads](https://pepy.tech/badge/smartswitchcase/week)](https://pepy.tech/project/smartswitchcase/week)
-
-### Python library of implementation of Switch Case ([SmartSwitchCase](https://github.com/koffiisen/SmartSwitchCase))
-
-[SmartSwitchCase](https://github.com/koffiisen/SmartSwitchCase) is a simple library for use switch case statement.
-
-
-## Requirements
-
-[Python >= 2.7](https://www.python.org/downloads/) must be installed.
-
-
-``Install``
-------------------------------------------------------------------------------
-
-``smartswitchcase`` is released on PyPI, so all you need is:
-
-    $ pip install smartswitchcase
-
-To upgrade to latest version:
-
-    $ pip install --upgrade smartswitchcase
-
-
-# Usage
-
-### Basic Usage
 ```python
-from smartswitchcase import SmartSwitchCase,Case
+from smartswitchcase import switch, between, regex
 
-var = 2
-
-
-def first():
-    print("I'm ... 1")
-
-
-def two():
-    print("I'm ... 2")
-
-# Initialisation
-swc = SmartSwitchCase(var)
-# Add case
-swc.case(Case(1, first))
-swc.case(Case(2, two))
-# Add default statement
-swc.default(lambda: "I'm ... Default")
-# Run
-swc.exc()
-
-# >>> CONSOLE : I'm ... 2 <<<
-
+label = (switch(status)
+         .case(200, "OK")
+         .case(between(500, 599), "Server error")
+         .case(regex(r"E\d+"), lambda code: f"Custom error {code}")
+         .default("Unknown"))
 ```
 
-### Advance Usage
+## Why, now that Python has `match`?
+
+Python 3.10's `match` statement is great for destructuring. SmartSwitchCase covers what it does not:
+
+- **It is an expression**: it returns a value, so it fits in a `return`, a lambda or a comprehension.
+- **Cases are data**: build them at runtime, from config or a plugin registry, and reuse them as a
+  dispatch table.
+- **Predicates, ranges and regexes are first-class**: `between(1, 9)`, `regex(r"E\d+")`,
+  `lambda v: v > 100`, combined with `&`, `|` and `~`.
+- **Partial dict shapes**: route JSON payloads on the keys you care about with `partial({...})`.
+- **It runs on Python 3.9.**
+
+## Install
+
+```sh
+pip install smartswitchcase
+```
+
+## Usage
+
+### A switch returns the result of the first matching case
+
 ```python
-from smartswitchcase import SmartSwitchCase, Case
-import random
+from smartswitchcase import switch
 
-obj = random.randint(1, 11)
+switch(7).case(0, "zero").case(range(1, 10), "digit").default("other")   # 'digit'
+```
 
+- Cases are checked in order; **only the first match runs**, and nothing runs before the result is
+  asked for.
+- A result is a value or a callable. A callable receives the subject if it takes an argument:
+  `.case(int, lambda n: n * 2)`, or nothing if it does not: `.case(0, lambda: "zero")`.
 
-def first():
-    return "I'm ... 1"
+How to get the result:
 
+| Call | When nothing matches |
+|---|---|
+| `.default(result)` | uses `result` (a value or a callable) |
+| `.get(fallback=None)` | returns `fallback` |
+| `.run()` | raises `NoMatch` |
+| `.value` | `None`; the result is computed once, then cached |
+| `.matched` | `False` (it only checks, runs nothing) |
 
-def two():
-    return "I'm ... 2"
+### Patterns
 
+| Pattern | Matches |
+|---|---|
+| `42`, `"text"`, `[1, 2]`, `{"a": 1}` | equal values (`==`) |
+| `int`, `MyClass` | instances (`bool` is not treated as an `int`), or the type itself |
+| `range(1, 10)`, `{"a", "b"}`, `frozenset(...)` | members |
+| `re.compile(...)`, `regex(r"...")` | strings that fully match |
+| `lambda v: ...`, `where(func)` | values for which the predicate is true (exceptions mean "no") |
+| `one_of("y", "yes")` | any of the values |
+| `between(lo, hi, inclusive=True)` | `lo <= v <= hi` |
+| `instance_of(int, float)` | several types |
+| `partial({"type": "user", "age": between(18, 99)})` | dicts containing these keys, each matching its pattern, recursively |
+| `ANY` | everything (a wildcard inside `partial`) |
+| `equals(x)` | `== x` even when `x` is a type, a set or a function |
+| `p1 & p2`, `p1 \| p2`, `~p` (or `all_of`, `any_of`, `not_`) | combinations |
 
-# Initialisation
-swc = SmartSwitchCase(obj)
-# Add case
-swc.case(Case(1, first))
-swc.case(Case(2, two))
-swc.case(Case(3, lambda: "I'm ... 3"))
-swc.case(Case(4, lambda: "I'm ... 4"))
-swc.case(Case(5, lambda: "I'm ... 5"))
-swc.case(Case(6, lambda: "I'm ... 6"))
-swc.case(Case(7, lambda: obj * 7))
-swc.case(Case(8, lambda: 888))
-swc.case(Case(9, lambda: 999))
-# Add default statement
-swc.default(lambda: "I'm ... Default")
-# Run
+### Reusable dispatch tables
+
+```python
+from smartswitchcase import SwitchTable, NoMatch
+
+commands = SwitchTable(strict=True)
+
+@commands.case("start")
+def start():
+    return "starting"
+
+@commands.case(lambda cmd: cmd.startswith("say "))
+def say(cmd):
+    return cmd[4:]
+
+commands("say hello")   # 'hello'
+commands("dance")       # raises NoMatch (strict); without strict, returns None
+```
+
+`.cases({"a": 1, "b": 2})` adds several cases at once, and `.match(subject)` tells which case would
+run without running it.
+
+### Routing JSON payloads
+
+```python
+from smartswitchcase import switch, partial, between, ANY
+
+(switch(event)
+    .case(partial({"type": "user.created", "user": {"age": between(18, 130)}}), create_adult)
+    .case(partial({"type": "order.paid", "order": {"id": ANY}}), ship)
+    .default(ignore))
+```
+
+More in [`examples/`](examples/).
+
+## Migrating from 1.x
+
+The 1.x API still works. It shows a `DeprecationWarning`, and its dangerous bugs are fixed:
+
+| 1.x behaviour | 2.0 |
+|---|---|
+| A wrong `case()` or `default()` called `exit()` and **stopped your program** | raises `ValueError` |
+| `0`, `""`, `False` and `None` could not be case values | they can |
+| `result()` **ran the function a second time** | returns the stored result |
+| `exc()` returned nothing | returns the result |
+
+```python
+# 1.x
+swc = SmartSwitchCase(value)
+swc.case(Case(1, lambda: "one"))
+swc.case(Case(2, lambda: "two"))
+swc.default(lambda: "other")
 swc.exc()
-# If your statement return a result you can get her after execution
 result = swc.result()
-# Show the result
-print(result)
+
+# 2.0
+result = switch(value).case(1, "one").case(2, "two").default("other")
 ```
 
-### Advance Usage Example (LIST)
-```python
-from smartswitchcase import SmartSwitchCase, Case
+One difference to know: 1.x ran **every** matching case, while `switch()` runs only the first one,
+like a real switch.
 
-# Initialisation
-swc = SmartSwitchCase([1, 2, 3, 4, 5])
-# Add case
-swc.case(Case([6, 7, 8], lambda: "[6, 7, 8] Match with [1, 2, 3, 4, 5]"))
-swc.case(Case([9, 10, 11], lambda: "[6, 7, 8] Match with [1, 2, 3, 4, 5]"))
-swc.case(Case([1, 2, 3, 4, 5], lambda: "[1, 2, 3, 4, 5] Match with [1, 2, 3, 4, 5]"))
-swc.case(Case([78, 17, 98], lambda: "[78, 17, 98] Match with [1, 2, 3, 4, 5]"))
-# Add default statement
-swc.default(lambda: "I'm ... Default [1, 2, 3, 4, 5]")
-# Run
-swc.exc()
-# If your statement return a result you can get her after execution
-result = swc.result()
-# Show the result
-print(result)
+## Development
+
+```sh
+python -m unittest discover -s tests       # tests
+ruff check . && mypy smartswitchcase       # lint and types (strict)
 ```
 
-### Advance Usage Example (DICT)
-```python
-from smartswitchcase import SmartSwitchCase, Case
+To release, bump `__version__` in `smartswitchcase/__init__.py` and add a `CHANGELOG.md` section.
+CI tags the version, publishes the GitHub release and the PyPI package.
 
-mydict = {
-    "data": {
-        "1": {"name": "Joel"},
-        "2": {"name": "Github & Python"}
-    }
-}
+## Support
 
-# Initialisation
-swc = SmartSwitchCase(mydict)
-# Add case
-swc.case(Case({"data": {"1": {"name": "Hi"}}}, lambda: "Maybe 1"))
-swc.case(Case({"data": {"1": {"name": "Git"}, "2": {"name": "Github & Python"}, }}, lambda: "Maybe 2"))
-swc.case(Case({"data": {"1": {"name": "Joel"}, "2": {"name": "Github & Python"}, }}, lambda: "Maybe 3"))
-swc.case(Case({"data": {"1": {"name": "PyPi"}, "2": {"name": "Github & Python"}, }}, lambda: "Maybe 4"))
-swc.case(Case({"data": {"1": {"name": "Dict"}, "2": {"name": "Github & Python"}, }}, lambda: "Maybe 5"))
-# Run
-swc.exc()
-# If your statement return a result you can get her after execution
-result = swc.result()
-# Show the result
-print(result)
+If this library saves you time, you can support my work on [Patreon](https://www.patreon.com/koffijoel).
 
-```
+## License
 
-Documentation
-===============================================================================
-
-#### 
-* [SmartSwitchCase](smartswitchcase/smartswitchcase.py) : Take one parameter (The statement value you want tested)
-* [Case](smartswitchcase/smartswitchcase.py) Take two parameters (value, func):
-    - value of case
-    - func is the execution function if case is match
-
-## Project structure:
-
-* `smartqwitchcase` - source code of a package
-* `examples` - working examples
-
-## Contribute
-
-1. If unsure, open an issue for a discussion
-1. Create a fork
-1. Make your change
-1. Make a pull request
-1. Happy contribution!
-
-
-### For support or coffee :)
-
-[![screenshot](https://github.com/koffiisen/SmartJson/blob/master/bymecoffee.PNG?raw=true) ](https://www.paypal.me/smartjson)
-
-## Author : [Koffi Joel ONIPOH](https://github.com/koffiisen)
-
+[MIT](LICENSE), by [Koffi Joel](https://github.com/koffijoel).

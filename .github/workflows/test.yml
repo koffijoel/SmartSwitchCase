@@ -1,0 +1,23 @@
+name: Tests
+on:
+  workflow_call:
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Lint and types
+        if: matrix.python == '3.12'
+        run: pip install ruff mypy && ruff check . && mypy smartswitchcase
+      - name: Tests
+        run: python -W error::DeprecationWarning -m unittest discover -s tests -v
+      - name: Examples
+        env:
+          PYTHONPATH: .
+        run: for f in examples/*.py; do python "$f" > /dev/null || exit 1; done

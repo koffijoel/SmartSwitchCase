@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smartswitchcase"
+dynamic = ["version"]
+description = "Readable switch / case for Python: values, types, ranges, regex, predicates, dict shapes and reusable dispatch tables."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Koffi Joel ONIPOH" }]
+requires-python = ">=3.9"
+dependencies = []
+keywords = ["switch", "case", "switch case", "pattern matching", "dispatch", "predicate"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/koffijoel/SmartSwitchCase"
+Changelog = "https://github.com/koffijoel/SmartSwitchCase/blob/main/CHANGELOG.md"
+Issues = "https://github.com/koffijoel/SmartSwitchCase/issues"
+Funding = "https://www.patreon.com/koffijoel"
+
+[tool.setuptools]
+packages = ["smartswitchcase"]
+
+[tool.setuptools.package-data]
+smartswitchcase = ["py.typed"]
+
+[tool.setuptools.dynamic]
+version = { attr = "smartswitchcase.__version__" }
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "I"]
+
+[tool.mypy]
+strict = true

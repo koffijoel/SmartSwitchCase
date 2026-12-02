@@ -1,0 +1,49 @@
+# Every push to main is tested. When smartswitchcase/__init__.py holds a version without a tag,
+# a GitHub release vX.Y.Z is created and the package is published to PyPI (Trusted Publishing).
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  id-token: write
+concurrency: release
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+  release:
+    needs: test
+    runs-on: ubuntu-22.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/smartswitchcase/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Version
+        id: v
+        run: |
+          v=$(python -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('smartswitchcase/__init__.py').read()).group(1))")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git rev-parse "v$v" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Build
+        if: steps.v.outputs.exists == 'false' || github.event_name == 'workflow_dispatch'
+        run: pip install build && python -m build
+      - name: GitHub release
+        if: steps.v.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk "/^## \\[${{ steps.v.outputs.version }}\\]/{f=1;next} /^## \\[/{f=0} f" CHANGELOG.md > notes.md
+          gh release create "v${{ steps.v.outputs.version }}" dist/* --title "smartswitchcase ${{ steps.v.outputs.version }}" \
+            --notes-file notes.md --target "$GITHUB_SHA"
+      - name: Publish to PyPI
+        if: vars.PYPI_PUBLISH == 'true' && (steps.v.outputs.exists == 'false' || github.event_name == 'workflow_dispatch')
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
